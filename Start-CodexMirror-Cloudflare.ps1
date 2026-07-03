@@ -1,9 +1,9 @@
 param(
     [int]$Port = 8765,
     [string]$Title = "Codex",
-    [int]$Fps = 16,
-    [int]$Quality = 50,
-    [int]$MaxWidth = 960,
+    [int]$Fps = 18,
+    [int]$Quality = 66,
+    [int]$MaxWidth = 1280,
     [switch]$SkipInstall,
     [switch]$KeepExisting
 )

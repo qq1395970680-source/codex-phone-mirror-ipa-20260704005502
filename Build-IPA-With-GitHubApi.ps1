@@ -10,7 +10,7 @@ $Outputs = Split-Path -Parent $Root
 $RepoDir = Join-Path $Outputs "codex-phone-mirror-repo"
 $SecretPath = Join-Path $Root ".secrets\github_pat.dpapi.txt"
 $ConfigPath = Join-Path $Root ".secrets\github_build_config.json"
-$OutIpa = Join-Path $Outputs "CodexMirror-TrollStore.ipa"
+$OutIpa = Join-Path $Outputs "Codex-TrollStore.ipa"
 
 function Get-PlainToken {
     if (!(Test-Path -LiteralPath $SecretPath)) {
@@ -94,7 +94,7 @@ if (!$Repository) {
         name = $name
         private = $false
         auto_init = $true
-        description = "Codex Mirror TrollStore IPA builder"
+        description = "Codex TrollStore IPA builder"
         has_issues = $false
         has_projects = $false
         has_wiki = $false
@@ -146,7 +146,7 @@ if ($baseTreeSha) {
 $newTree = Invoke-GitHubApi -Method POST -Url "https://api.github.com/repos/$Repository/git/trees" -Token $Token -Body $treeBody
 
 $commitBody = @{
-    message = "Build Codex Mirror IPA workflow"
+    message = "Build Codex IPA workflow"
     tree = [string]$newTree.sha
 }
 if ($parentSha) {
@@ -206,15 +206,15 @@ if ($run.status -ne "completed" -or $run.conclusion -ne "success") {
 }
 
 $artifacts = Invoke-GitHubApi -Method GET -Url "https://api.github.com/repos/$Repository/actions/runs/$($run.id)/artifacts" -Token $Token
-$artifact = $artifacts.artifacts | Where-Object { $_.name -eq "CodexMirror-TrollStore-IPA" } | Select-Object -First 1
+$artifact = $artifacts.artifacts | Where-Object { $_.name -eq "Codex-TrollStore-IPA" } | Select-Object -First 1
 if (!$artifact) {
     throw "IPA artifact was not found in workflow run $($run.id)."
 }
 
-$artifactZip = Join-Path $Outputs "CodexMirror-TrollStore-IPA-artifact.zip"
+$artifactZip = Join-Path $Outputs "Codex-TrollStore-IPA-artifact.zip"
 Invoke-GitHubApi -Method GET -Url "https://api.github.com/repos/$Repository/actions/artifacts/$($artifact.id)/zip" -Token $Token -OutFile $artifactZip | Out-Null
 
-$extractDir = Join-Path $Outputs "CodexMirror-TrollStore-IPA-artifact"
+$extractDir = Join-Path $Outputs "Codex-TrollStore-IPA-artifact"
 Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive -LiteralPath $artifactZip -DestinationPath $extractDir -Force
 $ipa = Get-ChildItem -LiteralPath $extractDir -Recurse -Filter "*.ipa" | Select-Object -First 1

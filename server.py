@@ -5,6 +5,7 @@ import asyncio
 import ctypes
 import html
 import io
+import ipaddress
 import json
 import secrets
 import socket
@@ -33,7 +34,7 @@ pyautogui.PAUSE = 0
 
 
 INDEX_HTML = r"""<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -41,7 +42,7 @@ INDEX_HTML = r"""<!doctype html>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#0d1117">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>Codex Mirror</title>
+  <title>Codex 手机镜像</title>
   <style>
     :root {
       color-scheme: dark;
@@ -54,7 +55,7 @@ INDEX_HTML = r"""<!doctype html>
       --accent: #17bebb;
       --accent-2: #f6c85f;
       --danger: #ff6b6b;
-      --bar-h: 228px;
+      --bar-h: 196px;
     }
 
     * { box-sizing: border-box; }
@@ -102,6 +103,13 @@ INDEX_HTML = r"""<!doctype html>
       outline: 1px solid rgba(255,255,255,0.12);
     }
 
+    .stage.zoomed #mirror {
+      width: auto;
+      height: calc(100svh - var(--bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+      max-width: none;
+      max-height: calc(100svh - var(--bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+
     .hud {
       position: absolute;
       top: calc(10px + env(safe-area-inset-top));
@@ -135,7 +143,7 @@ INDEX_HTML = r"""<!doctype html>
       border-top: 1px solid var(--line);
       padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
       display: grid;
-      grid-template-rows: 48px 44px 44px 44px;
+      grid-template-rows: 48px 40px 40px 40px;
       gap: 8px;
     }
 
@@ -175,7 +183,7 @@ INDEX_HTML = r"""<!doctype html>
 
     button {
       min-width: 0;
-      height: 44px;
+      height: 40px;
       border: 1px solid var(--line);
       border-radius: 8px;
       color: var(--text);
@@ -240,67 +248,75 @@ INDEX_HTML = r"""<!doctype html>
         align-content: end;
       }
       .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      #mirror { max-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-width: calc(100vw - 320px); }
+      #mirror,
+      .stage.zoomed #mirror {
+        width: auto;
+        height: auto;
+        max-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        max-width: calc(100vw - 320px);
+      }
     }
   </style>
 </head>
 <body>
   <div class="app">
     <main class="stage">
-      <img id="mirror" alt="Codex window mirror" draggable="false">
+      <img id="mirror" alt="Codex 窗口镜像" draggable="false">
       <div class="hud">
-        <div class="badge" id="status">Connecting</div>
-        <div class="badge" id="mode">Touch = mouse</div>
+        <div class="badge" id="status">连接中</div>
+        <div class="badge" id="mode">触控 = 鼠标</div>
       </div>
     </main>
-    <section class="toolbar" aria-label="Remote controls">
+    <section class="toolbar" aria-label="远程控制">
       <div class="text-row">
-        <textarea id="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type or paste text for Codex"></textarea>
-        <button class="primary" id="sendText">Paste</button>
+        <textarea id="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入后点发送，会粘贴到 Codex"></textarea>
+        <button class="primary" id="sendText">发送</button>
       </div>
       <div class="row">
-        <button data-key="enter">Enter</button>
-        <button data-hotkey="ctrl+enter">Ctrl Ent</button>
-        <button data-key="backspace">Bksp</button>
+        <button data-key="enter">回车</button>
+        <button data-hotkey="ctrl+enter">提交</button>
+        <button data-key="backspace">退格</button>
         <button data-key="tab">Tab</button>
         <button data-key="esc">Esc</button>
       </div>
       <div class="row">
-        <button data-scroll="6">Scr Up</button>
-        <button data-scroll="-6">Scr Dn</button>
-        <button id="refresh">Refresh</button>
-        <button id="install">Install</button>
-        <button class="danger" id="clearPin">Lock</button>
+        <button data-scroll="6">上翻</button>
+        <button data-scroll="-6">下翻</button>
+        <button id="refresh">重连</button>
+        <button id="fitMode">放大</button>
+        <button class="danger" id="clearPin">锁定</button>
       </div>
       <div class="row">
-        <button class="primary" data-preset="auto">Auto</button>
-        <button data-preset="ultra">Ultra</button>
-        <button data-preset="fast">Fast</button>
-        <button data-preset="balanced">Bal</button>
-        <button data-preset="sharp">Sharp</button>
+        <button class="primary" data-preset="auto">自动</button>
+        <button data-preset="ultra">极速</button>
+        <button data-preset="fast">流畅</button>
+        <button data-preset="balanced">均衡</button>
+        <button data-preset="sharp">清晰</button>
       </div>
     </section>
   </div>
 
   <div class="login" id="login">
     <div class="login-box">
-      <h1>Codex Mirror</h1>
-      <p>Enter the PIN shown in the Windows terminal to control the mirrored Codex window.</p>
+      <h1>Codex 手机镜像</h1>
+      <p>输入电脑端显示的 PIN，或直接使用带 pin 的远程地址打开。</p>
       <div class="login-form">
         <input id="pinInput" inputmode="numeric" autocomplete="one-time-code" placeholder="PIN">
-        <button class="primary" id="savePin">Open</button>
+        <button class="primary" id="savePin">打开</button>
       </div>
     </div>
   </div>
 
   <script>
     const mirror = document.getElementById("mirror");
+    const stage = document.querySelector(".stage");
     const statusEl = document.getElementById("status");
     const login = document.getElementById("login");
     const pinInput = document.getElementById("pinInput");
     const textInput = document.getElementById("text");
     const params = new URLSearchParams(location.search);
-    let pin = params.get("pin") || localStorage.getItem("codexMirrorPin") || "";
+    let tailnetNoPin = location.hostname.startsWith("100.");
+    let pin = params.get("pin") || localStorage.getItem("codexMirrorPin") || (tailnetNoPin ? "tailnet" : "");
     let pointerActive = false;
     let lastMove = 0;
     let ws = null;
@@ -309,6 +325,20 @@ INDEX_HTML = r"""<!doctype html>
     let frameCount = 0;
     let lastFrameReport = performance.now();
     let videoPreset = "auto";
+    let wsFailures = 0;
+    let fitMode = localStorage.getItem("codexMirrorFit") || "zoom";
+    const presetLabels = {auto: "自动", ultra: "极速", fast: "流畅", balanced: "均衡", sharp: "清晰", custom: "自定"};
+
+    function presetLabel(name) {
+      return presetLabels[name] || name || "自定";
+    }
+
+    function updateFitMode() {
+      const zoomed = fitMode === "zoom";
+      stage.classList.toggle("zoomed", zoomed);
+      document.getElementById("fitMode").textContent = zoomed ? "适配" : "放大";
+      localStorage.setItem("codexMirrorFit", fitMode);
+    }
 
     if (params.get("pin")) {
       localStorage.setItem("codexMirrorPin", pin);
@@ -316,6 +346,7 @@ INDEX_HTML = r"""<!doctype html>
     }
 
     function showLogin() {
+      if (tailnetNoPin) return;
       login.classList.add("active");
       pinInput.value = pin;
       setTimeout(() => pinInput.focus(), 100);
@@ -357,7 +388,7 @@ INDEX_HTML = r"""<!doctype html>
         ws.close();
         ws = null;
       }
-      statusEl.textContent = "Using MJPEG fallback";
+      statusEl.textContent = "使用兼容流";
       mirror.src = withPin("/stream?ts=" + Date.now());
     }
 
@@ -366,12 +397,13 @@ INDEX_HTML = r"""<!doctype html>
         startFallbackStream();
         return;
       }
-      statusEl.textContent = "Opening fast stream";
+      statusEl.textContent = "正在打开低延迟流";
       ws = new WebSocket(wsWithPin("/ws"));
       ws.binaryType = "arraybuffer";
+      let gotFrame = false;
 
       ws.onopen = () => {
-        statusEl.textContent = "Fast stream connected";
+        statusEl.textContent = "已连接";
         api("videoPreset", {preset: videoPreset});
       };
 
@@ -380,12 +412,14 @@ INDEX_HTML = r"""<!doctype html>
           try {
             const data = JSON.parse(ev.data);
             if (data.type === "status") {
-              statusEl.textContent = data.title + " | " + data.preset + "/" + data.mode + " | " + data.fps + " fps | " + data.max_width + "w";
+              statusEl.textContent = data.title + " | " + presetLabel(data.preset) + " | " + data.fps + "帧 | " + data.max_width + "宽";
             }
           } catch (_err) {}
           return;
         }
 
+        gotFrame = true;
+        wsFailures = 0;
         const oldUrl = objectUrl;
         objectUrl = URL.createObjectURL(new Blob([ev.data], {type: "image/jpeg"}));
         mirror.onload = () => {
@@ -396,7 +430,7 @@ INDEX_HTML = r"""<!doctype html>
         const now = performance.now();
         if (now - lastFrameReport > 3000) {
           const actualFps = Math.round(frameCount * 1000 / (now - lastFrameReport));
-          document.getElementById("mode").textContent = videoPreset + " | " + actualFps + " fps";
+          document.getElementById("mode").textContent = presetLabel(videoPreset) + " | 实测" + actualFps + "帧";
           api("clientStats", {actualFps, visible: !document.hidden});
           frameCount = 0;
           lastFrameReport = now;
@@ -410,6 +444,13 @@ INDEX_HTML = r"""<!doctype html>
       ws.onclose = () => {
         ws = null;
         if (wsWanted) {
+          if (!gotFrame) {
+            wsFailures += 1;
+          }
+          if (wsFailures >= 2) {
+            startFallbackStream();
+            return;
+          }
           setTimeout(startWebSocket, 900);
         }
       };
@@ -432,7 +473,7 @@ INDEX_HTML = r"""<!doctype html>
       });
       if (res.status === 403) {
         localStorage.removeItem("codexMirrorPin");
-        pin = "";
+        pin = tailnetNoPin ? "tailnet" : "";
         showLogin();
       }
     }
@@ -506,12 +547,13 @@ INDEX_HTML = r"""<!doctype html>
     });
 
     document.getElementById("refresh").addEventListener("click", startStream);
-    document.getElementById("install").addEventListener("click", () => {
-      location.href = withPin("/install.mobileconfig");
+    document.getElementById("fitMode").addEventListener("click", () => {
+      fitMode = fitMode === "zoom" ? "fit" : "zoom";
+      updateFitMode();
     });
     document.getElementById("clearPin").addEventListener("click", () => {
       localStorage.removeItem("codexMirrorPin");
-      pin = "";
+      pin = tailnetNoPin ? "tailnet" : "";
       wsWanted = false;
       if (ws) ws.close();
       mirror.removeAttribute("src");
@@ -532,14 +574,15 @@ INDEX_HTML = r"""<!doctype html>
         const res = await fetch(withPin("/status"));
         if (!res.ok) throw new Error("status " + res.status);
         const data = await res.json();
-        statusEl.textContent = data.title + " | " + data.preset + "/" + data.mode + " | " + data.fps + " fps | " + data.max_width + "w";
+        statusEl.textContent = data.title + " | " + presetLabel(data.preset) + " | " + data.fps + "帧 | " + data.max_width + "宽";
       } catch (err) {
-        statusEl.textContent = "Waiting for Windows host";
+        statusEl.textContent = "等待电脑端";
       }
     }
 
     window.addEventListener("resize", () => setTimeout(refreshStatus, 120));
     setInterval(refreshStatus, 2500);
+    updateFitMode();
     startStream();
     refreshStatus();
   </script>
@@ -629,21 +672,30 @@ class MirrorHost:
         fps: int,
         quality: int,
         max_width: int,
+        allow_tailnet_without_pin: bool = False,
     ) -> None:
         self.title_hint = title
         self.hwnd = hwnd
         self.pin = pin
+        self.allow_tailnet_without_pin = allow_tailnet_without_pin
         self.fps = max(1, min(30, fps))
         self.quality = max(35, min(92, quality))
         self.max_width = max(320, max_width)
         self.video_mode = "custom"
         self.current_preset = "custom"
-        self._auto_quality_step = 1
+        self._auto_quality_step = 2
         self._last_auto_adjust = 0.0
         self._sct = mss.MSS() if hasattr(mss, "MSS") else mss.mss()
         self.last_window = find_window(title, hwnd)
 
     def check_pin(self, request: web.Request, body: dict[str, Any] | None = None) -> bool:
+        if self.allow_tailnet_without_pin:
+            try:
+                remote = ipaddress.ip_address(request.remote or "")
+                if remote in ipaddress.ip_network("100.64.0.0/10"):
+                    return True
+            except ValueError:
+                pass
         query_pin = request.query.get("pin", "")
         header_pin = request.headers.get("X-Codex-Mirror-Pin", "")
         body_pin = "" if body is None else str(body.get("pin", ""))
@@ -683,7 +735,7 @@ class MirrorHost:
             size = (self.max_width, max(1, int(image.height * ratio)))
             image = image.resize(size, Image.Resampling.BILINEAR)
         out = io.BytesIO()
-        image.save(out, "JPEG", quality=self.quality, optimize=False, progressive=False, subsampling=1)
+        image.save(out, "JPEG", quality=self.quality, optimize=False, progressive=False, subsampling=0)
         return out.getvalue(), window
 
     def status_payload(self) -> dict[str, Any]:
@@ -762,16 +814,16 @@ class MirrorHost:
 
     def apply_video_preset(self, preset: str) -> None:
         presets = {
-            "ultra": {"fps": 12, "quality": 42, "max_width": 760},
-            "fast": {"fps": 16, "quality": 50, "max_width": 960},
-            "balanced": {"fps": 18, "quality": 58, "max_width": 1152},
-            "sharp": {"fps": 14, "quality": 68, "max_width": 1500},
+            "ultra": {"fps": 18, "quality": 44, "max_width": 760},
+            "fast": {"fps": 20, "quality": 54, "max_width": 960},
+            "balanced": {"fps": 18, "quality": 66, "max_width": 1280},
+            "sharp": {"fps": 14, "quality": 78, "max_width": 1500},
         }
         name = preset.strip().lower()
         if name == "auto":
             self.video_mode = "auto"
-            self._auto_quality_step = 1
-            name = "fast"
+            self._auto_quality_step = 2
+            name = "balanced"
         else:
             self.video_mode = "manual"
         values = presets.get(name)
@@ -796,14 +848,15 @@ class MirrorHost:
             return
 
         target = max(1, self.fps)
-        if actual_fps < target * 0.58 and self._auto_quality_step > 0:
+        preset_order = ["ultra", "fast", "balanced", "sharp"]
+        if actual_fps < target * 0.62 and self._auto_quality_step > 0:
             self._auto_quality_step -= 1
-            self.apply_video_preset("ultra" if self._auto_quality_step == 0 else "fast")
+            self.apply_video_preset(preset_order[self._auto_quality_step])
             self.video_mode = "auto"
             self._last_auto_adjust = now
-        elif actual_fps > target * 0.88 and self._auto_quality_step < 2:
+        elif actual_fps > target * 0.92 and self._auto_quality_step < len(preset_order) - 1:
             self._auto_quality_step += 1
-            self.apply_video_preset("balanced" if self._auto_quality_step == 2 else "fast")
+            self.apply_video_preset(preset_order[self._auto_quality_step])
             self.video_mode = "auto"
             self._last_auto_adjust = now
 
@@ -875,7 +928,7 @@ def make_mobileconfig(display_name: str, url: str) -> str:
     </dict>
   </array>
   <key>PayloadDescription</key>
-  <string>Installs a removable Codex Mirror web app icon.</string>
+  <string>安装一个可移除的 Codex 手机镜像图标。</string>
   <key>PayloadDisplayName</key>
   <string>{safe_name}</string>
   <key>PayloadIdentifier</key>
@@ -904,13 +957,19 @@ def external_base_url(request: web.Request, public_url: str | None = None) -> st
 def create_app(host: MirrorHost, public_url: str | None = None) -> web.Application:
     app = web.Application(client_max_size=1024 * 1024)
 
-    async def index(_: web.Request) -> web.Response:
-        return web.Response(text=INDEX_HTML, content_type="text/html")
+    async def index(request: web.Request) -> web.Response:
+        if host.allow_tailnet_without_pin and not request.query.get("pin") and request.host.split(":", 1)[0].startswith("100."):
+            raise web.HTTPFound(f"/?pin={host.pin}")
+        return web.Response(
+            text=INDEX_HTML,
+            content_type="text/html",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"},
+        )
 
     async def manifest(_: web.Request) -> web.Response:
         return web.json_response(
             {
-                "name": "Codex Mirror",
+                "name": "Codex 手机镜像",
                 "short_name": "Codex",
                 "start_url": "/",
                 "display": "fullscreen",
@@ -1019,7 +1078,7 @@ def create_app(host: MirrorHost, public_url: str | None = None) -> web.Applicati
         if not host.check_pin(request):
             return web.Response(status=403, text="Bad PIN")
         url = f"{external_base_url(request, public_url)}/?pin={host.pin}"
-        body = make_mobileconfig("Codex Mirror", url)
+        body = make_mobileconfig("Codex 手机镜像", url)
         return web.Response(
             text=body,
             content_type="application/x-apple-aspen-config",
@@ -1046,8 +1105,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--short-pin", action="store_true", help="Generate a 6 digit PIN instead of a long remote token.")
     parser.add_argument("--pin-bytes", type=int, default=18, help="Random bytes used for the default token.")
     parser.add_argument("--fps", type=int, default=18)
-    parser.add_argument("--quality", type=int, default=58)
-    parser.add_argument("--max-width", type=int, default=1152)
+    parser.add_argument("--quality", type=int, default=66)
+    parser.add_argument("--max-width", type=int, default=1280)
+    parser.add_argument("--allow-tailnet-without-pin", action="store_true", help="Allow clients from Tailscale 100.64.0.0/10 without a PIN.")
     parser.add_argument("--public-url", default=None, help="External base URL used for generated install links.")
     return parser.parse_args()
 
@@ -1063,7 +1123,7 @@ def generate_pin(args: argparse.Namespace) -> str:
 def main() -> None:
     args = parse_args()
     pin = generate_pin(args)
-    host = MirrorHost(args.title, args.hwnd, pin, args.fps, args.quality, args.max_width)
+    host = MirrorHost(args.title, args.hwnd, pin, args.fps, args.quality, args.max_width, args.allow_tailnet_without_pin)
     app = create_app(host, args.public_url)
     lan_ip = get_lan_ip()
     local_url = f"http://127.0.0.1:{args.port}/?pin={pin}"

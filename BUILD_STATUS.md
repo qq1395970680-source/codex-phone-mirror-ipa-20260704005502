@@ -15,6 +15,7 @@
 - Remote Auto mode verified: simulated low client FPS dropped stream to `ultra`.
 - Remote Ultra mode WebSocket sample received 4 JPEG frames averaging about 29.3 KB.
 - Cloudflare mobileconfig re-verified after restart: remote HTTPS URL present, local addresses absent.
+- Cloudflare Quick Tunnel re-started after IPA build and `/status` verified through current remote host.
 - GitHub Actions IPA workflow is present at `.github/workflows/build-trollstore-ipa.yml`.
 - Sanitized source zip is present at `..\codex-phone-mirror-source.zip`.
 - Sanitized source zip was checked for live Cloudflare URLs/tokens and excludes them.
@@ -26,6 +27,19 @@
 - Clean GitHub repository export was checked for the current live Cloudflare URL/token and excludes them.
 - Clean GitHub repository zip was checked for the workflow, iOS project, publish script, and blocker evidence.
 - iOS client starts as a fullscreen shell, asks for the Remote URL on first launch, hides the status bar, and enables `CADisableMinimumFrameDurationOnPhone`.
+- Mobile web controls were localized to Chinese.
+- Portrait view now has a zoom/fit toggle; zoom mode makes the mirrored desktop window more readable on iPhone.
+- Default Cloudflare stream quality was raised to `fps=18`, `quality=66`, `max_width=1280`.
+- JPEG chroma subsampling was disabled for sharper text.
+- Auto video mode now starts at balanced quality and can move between ultra, fast, balanced, and sharp.
+- Current Cloudflare remote host was restarted and verified after the Chinese/clarity update.
+- Tailscale was installed on Windows with `iphlpsvc` restored to Automatic/Running.
+- Tailscale login is active on Windows.
+- The iPhone `iphone14-pro-max` is visible on the same Tailscale network.
+- Codex Mirror is now running in Tailscale mode on port `8765`.
+- Current Tailscale `remote_url` is stored only in local `remote-current.txt`.
+- Tailscale mode can allow clients from the Tailnet CGNAT range to open the mobile page without a PIN.
+- Current short iPhone URL is intentionally omitted from this committable status file.
 
 Current remote URL is stored locally in:
 
@@ -43,30 +57,36 @@ The iOS WKWebView client source and Xcode project are present at:
 ios\CodexMirror
 ```
 
-This Windows host cannot produce a real installable IPA because these required tools are missing:
+The TrollStore IPA was built successfully by GitHub Actions through the API-only build script.
 
 ```text
-xcodebuild=missing
-clang=missing
-ldid=missing
-swiftc=missing
-docker=missing
-gh=missing
-.NET iOS workload=missing
+..\CodexMirror-TrollStore.ipa
 ```
 
-A real IPA needs a compiled iOS Mach-O executable inside `Payload/CodexMirror.app`. Creating a zip with plist and web files only would not be a working TrollStore app.
-
-Build on macOS with:
-
-```bash
-cd ios/CodexMirror
-chmod +x Build-TrollStore-IPA.sh
-./Build-TrollStore-IPA.sh
-```
-
-Or push this project to a public GitHub repository and run:
+Build metadata:
 
 ```text
-Actions -> Build TrollStore IPA -> Run workflow
+repository=qq1395970680-source/codex-phone-mirror-ipa-20260704005502
+run_id=28673846248
+artifact_id=8071652938
+commit=b4fc10512b0d5f0540b1e6a4ac976fabe35730da
+```
+
+Local IPA verification:
+
+```text
+ipa_exists=true
+entry_count=7
+has_payload=True
+has_app=True
+has_executable=True
+has_infoplist=True
+bundle_id=local.codex.mirror
+display_name=Codex Mirror
+```
+
+Security cleanup:
+
+```text
+local_encrypted_github_token_file_deleted=True
 ```
