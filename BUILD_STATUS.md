@@ -57,6 +57,42 @@ The iOS WKWebView client source and Xcode project are present at:
 ios\CodexMirror
 ```
 
+Latest Codex mobile shell build:
+
+```text
+..\Codex-TrollStore.ipa
+```
+
+Latest build metadata:
+
+```text
+repository=qq1395970680-source/codex-phone-mirror-ipa-20260704005502
+run_id=28675975218
+artifact_id=8072396021
+commit=70cd57191cc774cdc324afd892fba67d3b7488fb
+```
+
+Latest local IPA verification:
+
+```text
+ipa_exists=true
+has_payload=True
+has_app=True
+has_executable=True
+has_infoplist=True
+has_assets_car=True
+bundle_id=local.codex.mobile
+display_name=Codex
+primary_icon=AppIcon
+default_url=https://chatgpt.com/codex
+```
+
+Latest security cleanup:
+
+```text
+local_encrypted_github_token_file_deleted=True
+```
+
 The TrollStore IPA was built successfully by GitHub Actions through the API-only build script.
 
 ```text
