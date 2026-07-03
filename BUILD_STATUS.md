@@ -67,9 +67,9 @@ Latest build metadata:
 
 ```text
 repository=qq1395970680-source/codex-phone-mirror-ipa-20260704005502
-run_id=28675975218
-artifact_id=8072396021
-commit=70cd57191cc774cdc324afd892fba67d3b7488fb
+run_id=28676216921
+artifact_id=8072472122
+commit=48765a3c7bd3c67c235600826eb7d09ae06fcd92
 ```
 
 Latest local IPA verification:
@@ -85,12 +85,37 @@ bundle_id=local.codex.mobile
 display_name=Codex
 primary_icon=AppIcon
 default_url=https://chatgpt.com/codex
+custom_overlay_removed=True
 ```
 
 Latest security cleanup:
 
 ```text
 local_encrypted_github_token_file_deleted=True
+```
+
+Completion boundary for the exact requested goal:
+
+```text
+self_built_trollstore_ipa_created=True
+desktop_name_codex=True
+app_icon_present=True
+fullscreen_official_codex_web_entry=True
+official_chatgpt_mobile_app_binary_recreated=False
+official_codex_remote_private_pairing_recreated=False
+current_windows_codex_realtime_control_via_self_built_ipa=False
+```
+
+The last three items depend on official ChatGPT mobile app and Codex Remote pairing behavior, not on a public WebView interface.
+
+iOS 16 fallback web app profile:
+
+```text
+..\Codex-WebClip.mobileconfig
+label=Codex
+url=https://chatgpt.com/codex
+fullscreen=True
+icon_present=True
 ```
 
 The TrollStore IPA was built successfully by GitHub Actions through the API-only build script.
