@@ -1,0 +1,62 @@
+name: Build TrollStore IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/CodexMirror/**"
+      - ".github/workflows/build-trollstore-ipa.yml"
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+
+      - name: Build unsigned iOS app
+        working-directory: ios/CodexMirror
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project CodexMirror.xcodeproj \
+            -target CodexMirror \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            clean build
+
+      - name: Package IPA
+        working-directory: ios/CodexMirror
+        run: |
+          set -euo pipefail
+          APP="$PWD/build/Release-iphoneos/CodexMirror.app"
+          OUT="$GITHUB_WORKSPACE/CodexMirror-TrollStore.ipa"
+          PACKAGE="$PWD/build/package"
+
+          test -d "$APP"
+          rm -rf "$PACKAGE"
+          mkdir -p "$PACKAGE/Payload"
+          cp -R "$APP" "$PACKAGE/Payload/"
+
+          /usr/bin/codesign --force --deep --sign - --timestamp=none "$PACKAGE/Payload/CodexMirror.app" || true
+
+          cd "$PACKAGE"
+          /usr/bin/zip -qry "$OUT" Payload
+          /usr/bin/unzip -l "$OUT"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CodexMirror-TrollStore-IPA
+          path: CodexMirror-TrollStore.ipa
+          if-no-files-found: error

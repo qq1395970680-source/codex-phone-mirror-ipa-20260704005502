@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+*.err.log
+remote-current.txt
+tools/
+.secrets/
+ios/CodexMirror/build/
+*.ipa
+.DS_Store
